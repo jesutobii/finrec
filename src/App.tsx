@@ -108,18 +108,19 @@ export default function App() {
     return () => { cancelled = true }
   }, [session?.user.id])
   useEffect(() => {
-    if (!session?.user.id) return
+    const userId = session?.user.id
+    if (!userId) return
     let cancelled = false
     async function loadInvestmentValue() {
       const { data: latest, error: reconciliationError } = await supabase.from('investment_reconciliations')
-        .select('month,actual_closing_value').eq('user_id', session.user.id)
+        .select('month,actual_closing_value').eq('user_id', userId)
         .order('month', { ascending: false }).limit(1).maybeSingle()
       if (cancelled || reconciliationError) return
       if (!latest) { setLatestInvestmentValue(null); return }
       const nextMonthStart = `${shiftMonth(String(latest.month).slice(0, 7), 1)}-01`
       const [contributions, withdrawals] = await Promise.all([
-        supabase.from('transactions').select('amount').eq('user_id', session.user.id).eq('type', 'investment').gte('transaction_date', nextMonthStart),
-        supabase.from('account_transfers').select('amount,transactions!inner(id)').eq('user_id', session.user.id).eq('from_account', 'investment').gte('transfer_date', nextMonthStart),
+        supabase.from('transactions').select('amount').eq('user_id', userId).eq('type', 'investment').gte('transaction_date', nextMonthStart),
+        supabase.from('account_transfers').select('amount,transactions!inner(id)').eq('user_id', userId).eq('from_account', 'investment').gte('transfer_date', nextMonthStart),
       ])
       if (cancelled || contributions.error || withdrawals.error) return
       const added = (contributions.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0)
